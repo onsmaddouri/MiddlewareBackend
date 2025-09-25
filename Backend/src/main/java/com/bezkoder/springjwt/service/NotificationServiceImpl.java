@@ -31,4 +31,25 @@ public class NotificationServiceImpl implements INotificationService {
     public void deleteNotification(Long id) {
         notificationRepository.deleteById(id);
     }
+
+    @Override
+    public Notification updateNotification(Long id, Notification notificationDetails) {
+        Notification notification = getNotificationById(id);
+        if (notification != null) {
+            notification.setTitre(notificationDetails.getTitre());
+            notification.setMessage(notificationDetails.getMessage());
+            notification.setType(notificationDetails.getType());
+            notification.setDateEnvoi(notificationDetails.getDateEnvoi());
+            notification.setStatut(notificationDetails.getStatut());
+            notification.setSource(notificationDetails.getSource());
+            return saveNotification(notification);
+        } else {
+            throw new RuntimeException("Notification not found with id " + id);
+        }
+    }
+
+    @Override
+    public long countAllNotifications() {
+        return notificationRepository.count();
+    }
 }

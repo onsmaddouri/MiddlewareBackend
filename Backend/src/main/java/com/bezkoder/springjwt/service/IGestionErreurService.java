@@ -8,4 +8,8 @@ public interface IGestionErreurService {
     List<GestionErreur> getAllGestionErreurs();
     GestionErreur getGestionErreurById(Long id);
     void deleteGestionErreur(Long id);
+    GestionErreur updateGestionErreur(Long id, GestionErreur gestionErreurDetails);
+    long countAllGestionErreurs();
 }
+
+

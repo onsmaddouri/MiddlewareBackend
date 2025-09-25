@@ -31,4 +31,24 @@ public class GestionErreurServiceImpl implements IGestionErreurService {
     public void deleteGestionErreur(Long id) {
         gestionErreurRepository.deleteById(id);
     }
+
+    @Override
+    public GestionErreur updateGestionErreur(Long id, GestionErreur gestionErreurDetails) {
+        GestionErreur gestionErreur = getGestionErreurById(id);
+        if (gestionErreur != null) {
+            gestionErreur.setCodeErreur(gestionErreurDetails.getCodeErreur());
+            gestionErreur.setDescription(gestionErreurDetails.getDescription());
+            gestionErreur.setDateDetection(gestionErreurDetails.getDateDetection());
+            gestionErreur.setFluxConcerne(gestionErreurDetails.getFluxConcerne());
+            gestionErreur.setUtilisateurResponsable(gestionErreurDetails.getUtilisateurResponsable());
+            return saveGestionErreur(gestionErreur);
+        } else {
+            throw new RuntimeException("GestionErreur not found with id " + id);
+        }
+    }
+
+    @Override
+    public long countAllGestionErreurs() {
+        return gestionErreurRepository.count();
+    }
 }

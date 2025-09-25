@@ -8,4 +8,8 @@ public interface ILogService {
     List<Log> getAllLogs();
     Log getLogById(Long id);
     void deleteLog(Long id);
+    Log updateLog(Long id, Log logDetails);
+    long countAllLogs();
 }
+
+

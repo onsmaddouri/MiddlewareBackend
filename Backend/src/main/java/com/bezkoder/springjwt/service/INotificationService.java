@@ -8,4 +8,8 @@ public interface INotificationService {
     List<Notification> getAllNotifications();
     Notification getNotificationById(Long id);
     void deleteNotification(Long id);
+    Notification updateNotification(Long id, Notification notificationDetails);
+    long countAllNotifications();
 }
+
+

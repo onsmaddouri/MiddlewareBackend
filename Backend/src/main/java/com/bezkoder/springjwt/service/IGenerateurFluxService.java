@@ -8,7 +8,8 @@ public interface IGenerateurFluxService {
     List<GenerateurFlux> getAllGenerateurFlux();
     GenerateurFlux getGenerateurFluxById(Long id);
     void deleteGenerateurFlux(Long id);
-    GenerateurFlux updateGenerateur(Long id, GenerateurFlux generateurDetails);
-    long countAllGenerateurs();
-
+    GenerateurFlux updateGenerateurFlux(Long id, GenerateurFlux generateurFluxDetails);
+    long countAllGenerateurFlux();
 }
+
+

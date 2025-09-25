@@ -31,4 +31,23 @@ public class WebhookServiceImpl implements IWebhookService {
     public void deleteWebhook(Long id) {
         webhookRepository.deleteById(id);
     }
+
+    @Override
+    public Webhook updateWebhook(Long id, Webhook webhookDetails) {
+        Webhook webhook = getWebhookById(id);
+        if (webhook != null) {
+            webhook.setUrl(webhookDetails.getUrl());
+            webhook.setMethode(webhookDetails.getMethode());
+            webhook.setHeaders(webhookDetails.getHeaders());
+            webhook.setCorps(webhookDetails.getCorps());
+            return saveWebhook(webhook);
+        } else {
+            throw new RuntimeException("Webhook not found with id " + id);
+        }
+    }
+
+    @Override
+    public long countAllWebhooks() {
+        return webhookRepository.count();
+    }
 }

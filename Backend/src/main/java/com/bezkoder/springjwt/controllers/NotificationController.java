@@ -34,4 +34,14 @@ public class NotificationController {
     public void deleteNotification(@PathVariable Long id) {
         notificationService.deleteNotification(id);
     }
+
+    @PutMapping("/{id}")
+    public Notification updateNotification(@PathVariable Long id, @RequestBody Notification notificationDetails) {
+        return notificationService.updateNotification(id, notificationDetails);
+    }
+
+    @GetMapping("/count")
+    public long countAllNotifications() {
+        return notificationService.countAllNotifications();
+    }
 }

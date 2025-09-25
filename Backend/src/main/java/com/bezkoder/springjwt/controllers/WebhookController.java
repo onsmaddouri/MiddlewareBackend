@@ -34,4 +34,14 @@ public class WebhookController {
     public void deleteWebhook(@PathVariable Long id) {
         webhookService.deleteWebhook(id);
     }
+
+    @PutMapping("/{id}")
+    public Webhook updateWebhook(@PathVariable Long id, @RequestBody Webhook webhookDetails) {
+        return webhookService.updateWebhook(id, webhookDetails);
+    }
+
+    @GetMapping("/count")
+    public long countAllWebhooks() {
+        return webhookService.countAllWebhooks();
+    }
 }

@@ -1,7 +1,7 @@
 package com.bezkoder.springjwt.models;
 
 import jakarta.persistence.*;
-import java.util.Date;
+import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,7 +20,7 @@ public class Notification {
     @Enumerated(EnumType.STRING)
     private TypeNotification type;
 
-    private Date dateEnvoi;
+    private LocalDateTime dateEnvoi;
     private String statut;
     private String source;
 

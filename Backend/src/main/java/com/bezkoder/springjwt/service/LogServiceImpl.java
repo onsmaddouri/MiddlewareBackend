@@ -31,4 +31,23 @@ public class LogServiceImpl implements ILogService {
     public void deleteLog(Long id) {
         logRepository.deleteById(id);
     }
+
+    @Override
+    public Log updateLog(Long id, Log logDetails) {
+        Log log = getLogById(id);
+        if (log != null) {
+            log.setDateHeure(logDetails.getDateHeure());
+            log.setNiveau(logDetails.getNiveau());
+            log.setMessage(logDetails.getMessage());
+            log.setSource(logDetails.getSource());
+            return saveLog(log);
+        } else {
+            throw new RuntimeException("Log not found with id " + id);
+        }
+    }
+
+    @Override
+    public long countAllLogs() {
+        return logRepository.count();
+    }
 }

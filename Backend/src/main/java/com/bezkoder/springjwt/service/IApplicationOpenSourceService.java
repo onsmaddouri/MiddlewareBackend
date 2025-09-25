@@ -4,11 +4,12 @@ import com.bezkoder.springjwt.models.ApplicationOpenSource;
 import java.util.List;
 
 public interface IApplicationOpenSourceService {
-    ApplicationOpenSource saveApplication(ApplicationOpenSource app);
-    List<ApplicationOpenSource> getAllApplications();
-    ApplicationOpenSource getApplicationById(Long id);
-    void deleteApplication(Long id);
-    ApplicationOpenSource updateApplication(Long id, ApplicationOpenSource appDetails);
-    long countAllApplications();
-
+    ApplicationOpenSource saveApplicationOpenSource(ApplicationOpenSource applicationOpenSource);
+    List<ApplicationOpenSource> getAllApplicationOpenSources();
+    ApplicationOpenSource getApplicationOpenSourceById(Long id);
+    void deleteApplicationOpenSource(Long id);
+    ApplicationOpenSource updateApplicationOpenSource(Long id, ApplicationOpenSource applicationOpenSourceDetails);
+    long countAllApplicationOpenSources();
 }
+
+

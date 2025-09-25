@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 @Getter
 @Setter
 @Entity
@@ -13,7 +13,7 @@ public class Log {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idLog;
 
-    private Date dateHeure;
+    private LocalDateTime dateHeure;
 
     @Enumerated(EnumType.STRING)
     private NiveauLog niveau;

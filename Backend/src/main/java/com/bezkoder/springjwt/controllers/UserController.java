@@ -34,6 +34,7 @@ public class UserController {
     public void deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
     }
+
     @GetMapping("/count")
     public long countAllUsers() {
         return userService.countAllUsers();

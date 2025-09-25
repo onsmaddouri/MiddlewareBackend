@@ -1,12 +1,13 @@
 package com.bezkoder.springjwt.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 @Getter
@@ -20,7 +21,7 @@ public class Flux {
     private String nomFlux;
     private String typeFlux;
     @DateTimeFormat
-    private Date dateCreation;
+    private LocalDateTime dateCreation;
 
     @Enumerated(EnumType.STRING)
     private StatutFlux statut;
@@ -31,8 +32,6 @@ public class Flux {
 
     private String modifiedBy;
 
-    @ManyToOne
-    private Connecteur connecteur;
 
     @ManyToOne
     private GenerateurFlux generateurFlux;
@@ -40,18 +39,38 @@ public class Flux {
     @OneToMany(mappedBy = "flux", cascade = CascadeType.ALL)
     @JsonManagedReference
     private Set<Notification> notifications = new HashSet<>();
+    
     @OneToMany(mappedBy = "flux", cascade = CascadeType.ALL)
+    @JsonIgnore
     private Set<Log> logs = new HashSet<>();
 
     @OneToMany(mappedBy = "flux", cascade = CascadeType.ALL)
+    @JsonIgnore
     private Set<GestionErreur> erreurs = new HashSet<>();
 
-    @ManyToMany
-    @JoinTable(
-            name = "flux_services",
-            joinColumns = @JoinColumn(name = "flux_id"),
-            inverseJoinColumns = @JoinColumn(name = "service_id"))
-    private Set<ServiceEntity> serviceEntities = new HashSet<>();
+    // Relations avec les modules source et destination
+    @ManyToOne
+    private ERPModule sourceErpModule;
+    
+    @ManyToOne
+    private ApplicationOpenSourceModule sourceAppModule;
+    
+    @ManyToOne
+    private ERPModule destinationErpModule;
+    
+    @ManyToOne
+    private ApplicationOpenSourceModule destinationAppModule;
+    
+    
+    @ManyToOne
+    private Connecteur sourceConnecteur;
+    
+    @ManyToOne
+    private Connecteur destinationConnecteur;
+    
+    
+    @Column(columnDefinition = "TEXT")
+    private String transformationConfig;
 
 
     public Long getIdFlux() {
@@ -78,11 +97,11 @@ public class Flux {
         this.typeFlux = typeFlux;
     }
 
-    public Date getDateCreation() {
+    public LocalDateTime getDateCreation() {
         return dateCreation;
     }
 
-    public void setDateCreation(Date dateCreation) {
+    public void setDateCreation(LocalDateTime dateCreation) {
         this.dateCreation = dateCreation;
     }
 
@@ -150,19 +169,61 @@ public class Flux {
         this.erreurs = erreurs;
     }
 
-    public Set<ServiceEntity> getServiceEntities() {
-        return serviceEntities;
+   
+    public ERPModule getSourceErpModule() {
+        return sourceErpModule;
     }
 
-    public void setServiceEntities(Set<ServiceEntity> serviceEntities) {
-        this.serviceEntities = serviceEntities;
-    }
-    public Connecteur getConnecteur() {
-        return connecteur;
+    public void setSourceErpModule(ERPModule sourceErpModule) {
+        this.sourceErpModule = sourceErpModule;
     }
 
-    public void setConnecteur(Connecteur connecteur) {
-        this.connecteur = connecteur;
+    public ApplicationOpenSourceModule getSourceAppModule() {
+        return sourceAppModule;
+    }
+
+    public void setSourceAppModule(ApplicationOpenSourceModule sourceAppModule) {
+        this.sourceAppModule = sourceAppModule;
+    }
+
+    public ERPModule getDestinationErpModule() {
+        return destinationErpModule;
+    }
+
+    public void setDestinationErpModule(ERPModule destinationErpModule) {
+        this.destinationErpModule = destinationErpModule;
+    }
+
+    public ApplicationOpenSourceModule getDestinationAppModule() {
+        return destinationAppModule;
+    }
+
+    public void setDestinationAppModule(ApplicationOpenSourceModule destinationAppModule) {
+        this.destinationAppModule = destinationAppModule;
+    }
+
+    public Connecteur getSourceConnecteur() {
+        return sourceConnecteur;
+    }
+
+    public void setSourceConnecteur(Connecteur sourceConnecteur) {
+        this.sourceConnecteur = sourceConnecteur;
+    }
+
+    public Connecteur getDestinationConnecteur() {
+        return destinationConnecteur;
+    }
+
+    public void setDestinationConnecteur(Connecteur destinationConnecteur) {
+        this.destinationConnecteur = destinationConnecteur;
+    }
+
+    public String getTransformationConfig() {
+        return transformationConfig;
+    }
+
+    public void setTransformationConfig(String transformationConfig) {
+        this.transformationConfig = transformationConfig;
     }
 
     public GenerateurFlux getGenerateurFlux() {

@@ -20,7 +20,7 @@ public class LogController {
         return logService.saveLog(log);
     }
 
-    @GetMapping
+    @GetMapping("/all")
     public List<Log> getAllLogs() {
         return logService.getAllLogs();
     }
@@ -33,5 +33,15 @@ public class LogController {
     @DeleteMapping("/{id}")
     public void deleteLog(@PathVariable Long id) {
         logService.deleteLog(id);
+    }
+
+    @PutMapping("/{id}")
+    public Log updateLog(@PathVariable Long id, @RequestBody Log logDetails) {
+        return logService.updateLog(id, logDetails);
+    }
+
+    @GetMapping("/count")
+    public long countAllLogs() {
+        return logService.countAllLogs();
     }
 }

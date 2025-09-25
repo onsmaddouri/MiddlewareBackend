@@ -8,4 +8,8 @@ public interface IWebhookService {
     List<Webhook> getAllWebhooks();
     Webhook getWebhookById(Long id);
     void deleteWebhook(Long id);
+    Webhook updateWebhook(Long id, Webhook webhookDetails);
+    long countAllWebhooks();
 }
+
+

@@ -17,7 +17,7 @@ public class ERP {
     private String nom;
     private String description;
     private String version;
-    private String logoUrl;
+    private String logoUrl; // <-- Ajoute ce champ
 
     @OneToMany(mappedBy = "erp", cascade = CascadeType.ALL)
     private Set<Connecteur> connecteurs = new HashSet<>();

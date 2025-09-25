@@ -35,11 +35,11 @@ public class GenerateurFluxController {
         generateurFluxService.deleteGenerateurFlux(id);
     }
     @PutMapping("/{id}")
-    public GenerateurFlux updateGenerateur(@PathVariable Long id, @RequestBody GenerateurFlux generateurDetails) {
-        return generateurFluxService.updateGenerateur(id, generateurDetails);
+    public GenerateurFlux updateGenerateurFlux(@PathVariable Long id, @RequestBody GenerateurFlux generateurDetails) {
+        return generateurFluxService.updateGenerateurFlux(id, generateurDetails);
     }
     @GetMapping("/count")
-    public long countAllGenerateurs() {
-        return generateurFluxService.countAllGenerateurs();
+    public long countAllGenerateurFlux() {
+        return generateurFluxService.countAllGenerateurFlux();
     }
 }

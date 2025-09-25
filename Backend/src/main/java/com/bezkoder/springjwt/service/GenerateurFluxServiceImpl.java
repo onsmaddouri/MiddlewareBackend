@@ -33,7 +33,7 @@ public class GenerateurFluxServiceImpl implements IGenerateurFluxService {
     }
 
     @Override
-    public GenerateurFlux updateGenerateur(Long id, GenerateurFlux generateurDetails) {
+    public GenerateurFlux updateGenerateurFlux(Long id, GenerateurFlux generateurDetails) {
 
         GenerateurFlux generateurFlux = getGenerateurFluxById(id);
         if (generateurFlux != null) {
@@ -51,7 +51,7 @@ public class GenerateurFluxServiceImpl implements IGenerateurFluxService {
     }
 
     @Override
-    public long countAllGenerateurs() {
+    public long countAllGenerateurFlux() {
         return generateurFluxRepository.count();
 
     }

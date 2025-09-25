@@ -34,4 +34,14 @@ public class GestionErreurController {
     public void deleteGestionErreur(@PathVariable Long id) {
         gestionErreurService.deleteGestionErreur(id);
     }
+
+    @PutMapping("/{id}")
+    public GestionErreur updateGestionErreur(@PathVariable Long id, @RequestBody GestionErreur gestionErreurDetails) {
+        return gestionErreurService.updateGestionErreur(id, gestionErreurDetails);
+    }
+
+    @GetMapping("/count")
+    public long countAllGestionErreurs() {
+        return gestionErreurService.countAllGestionErreurs();
+    }
 }

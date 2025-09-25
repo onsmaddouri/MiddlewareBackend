@@ -13,41 +13,41 @@ public class ApplicationOpenSourceServiceImpl implements IApplicationOpenSourceS
     private ApplicationOpenSourceRepository applicationOpenSourceRepository;
 
     @Override
-    public ApplicationOpenSource saveApplication(ApplicationOpenSource app) {
+    public ApplicationOpenSource saveApplicationOpenSource(ApplicationOpenSource app) {
         return applicationOpenSourceRepository.save(app);
     }
 
     @Override
-    public List<ApplicationOpenSource> getAllApplications() {
+    public List<ApplicationOpenSource> getAllApplicationOpenSources() {
         return applicationOpenSourceRepository.findAll();
     }
 
     @Override
-    public ApplicationOpenSource getApplicationById(Long id) {
+    public ApplicationOpenSource getApplicationOpenSourceById(Long id) {
         return applicationOpenSourceRepository.findById(id).orElse(null);
     }
 
     @Override
-    public void deleteApplication(Long id) {
+    public void deleteApplicationOpenSource(Long id) {
         applicationOpenSourceRepository.deleteById(id);
     }
 
     @Override
-    public ApplicationOpenSource updateApplication(Long id, ApplicationOpenSource appDetails) {
-        ApplicationOpenSource app = getApplicationById(id);
+    public ApplicationOpenSource updateApplicationOpenSource(Long id, ApplicationOpenSource appDetails) {
+        ApplicationOpenSource app = getApplicationOpenSourceById(id);
         if (app != null) {
             app.setNom(appDetails.getNom());
             app.setDescription(appDetails.getDescription());
             app.setVersion(appDetails.getVersion());
             app.setLogoUrl(appDetails.getLogoUrl());
-            return saveApplication(app);
+            return saveApplicationOpenSource(app);
         } else {
             throw new RuntimeException("ApplicationOpenSource not found with id " + id);
         }
     }
 
     @Override
-    public long countAllApplications() {
+    public long countAllApplicationOpenSources() {
         return applicationOpenSourceRepository.count();
 
     }

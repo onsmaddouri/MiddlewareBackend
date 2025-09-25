@@ -12,29 +12,24 @@ public class ERPServiceImpl implements IERPService {
     @Autowired
     private ERPRepository erpRepository;
 
-    @Override
     public ERP saveERP(ERP erp) {
         return erpRepository.save(erp);
     }
 
-    @Override
     public List<ERP> getAllERPs() {
         return erpRepository.findAll();
     }
 
-    @Override
     public ERP getERPById(Long id) {
         return erpRepository.findById(id).orElse(null);
     }
 
-    @Override
     public void deleteERP(Long id) {
         erpRepository.deleteById(id);
     }
 
 
 
-    @Override
     public ERP updateERP(Long id, ERP erpDetails) {
         ERP erp = getERPById(id);
         if (erp != null) {
@@ -48,7 +43,6 @@ public class ERPServiceImpl implements IERPService {
         }
     }
 
-    @Override
     public long countAllErps() {
         return erpRepository.count();
 

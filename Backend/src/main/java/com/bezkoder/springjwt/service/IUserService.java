@@ -9,5 +9,4 @@ public interface IUserService {
     User getUserById(Long id);
     void deleteUser(Long id);
     long countAllUsers();
-
 }

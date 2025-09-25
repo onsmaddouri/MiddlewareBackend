@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -22,11 +22,10 @@ public class GenerateurFlux {
     private String source;
     private String destination;
     private String format;
-    private Date dateCreation;
+    private LocalDateTime dateCreation;
     @PrePersist
     protected void onCreate() {
-        // La date de création sera automatiquement définie lors de l'insertion de l'entité
-        this.dateCreation = new Date();
+        this.dateCreation = LocalDateTime.now();
     }
     @OneToMany(mappedBy = "generateurFlux", cascade = CascadeType.ALL)
     @JsonIgnore
