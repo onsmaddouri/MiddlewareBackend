@@ -92,6 +92,7 @@ public class FluxController {
         return fluxService.countAllFlux();
     }
 
+
     // Nouveaux endpoints pour l'intégration
     
     @PostMapping("/{id}/execute")

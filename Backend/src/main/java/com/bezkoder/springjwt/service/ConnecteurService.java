@@ -6,6 +6,8 @@ import com.bezkoder.springjwt.validation.ConnecteurValidator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 // Imports pour les vraies connexions FTP/SOAP
+import jakarta.transaction.Transactional;
+import jakarta.xml.soap.SOAPElement;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
@@ -13,13 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
+import org.springframework.web.client.RestTemplate;
 
 import javax.sql.DataSource;
-import com.zaxxer.hikari.HikariDataSource;
 import jakarta.xml.soap.*;
-import org.springframework.transaction.annotation.Transactional;
 import java.io.*;
 import java.util.*;
 import java.util.Base64;
@@ -33,17 +32,17 @@ public class ConnecteurService {
 
     @Autowired
     private ConnecteurRepository connecteurRepository;
-    
+
     @Autowired
     private DataSource dataSource;
-    
+
     @Autowired
     private ConnecteurValidator connecteurValidator;
-    
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private final WebClient webClient = WebClient.builder().build();
 
-    
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final RestTemplate restTemplate = new RestTemplate();
+
+
     public List<Map<String, Object>> extractData(Connecteur connecteur, IntegrationService.ModuleInfo moduleInfo) {
         try {
             switch (connecteur.getType()) {
@@ -63,7 +62,7 @@ public class ConnecteurService {
         }
     }
 
-    
+
     public IntegrationService.IntegrationResult insertData(Connecteur connecteur, IntegrationService.ModuleInfo moduleInfo, List<Map<String, Object>> data) {
         try {
             switch (connecteur.getType()) {
@@ -93,18 +92,14 @@ public class ConnecteurService {
             String url = connecteur.getUrlEndpoint() + endpoint;
 
             HttpHeaders headers = createRestHeaders(connecteur, config);
+            HttpEntity<String> request = new HttpEntity<>(headers);
 
-            String response = webClient.get()
-                    .uri(url)
-                    .headers(h -> h.addAll(headers))
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
 
-            if (response != null) {
-                return parseRestResponse(response, config);
+            if (response.getStatusCode().is2xxSuccessful()) {
+                return parseRestResponse(response.getBody(), config);
             } else {
-                throw new RuntimeException("Erreur API REST: réponse vide");
+                throw new RuntimeException("Erreur API REST: " + response.getStatusCode());
             }
         } catch (Exception e) {
             throw new RuntimeException("Erreur extraction REST: " + e.getMessage(), e);
@@ -128,19 +123,14 @@ public class ConnecteurService {
 
             for (Map<String, Object> record : data) {
                 try {
-                    String response = webClient.post()
-                            .uri(url)
-                            .headers(h -> h.addAll(headers))
-                            .bodyValue(record)
-                            .retrieve()
-                            .bodyToMono(String.class)
-                            .block();
+                    HttpEntity<Map<String, Object>> request = new HttpEntity<>(record, headers);
+                    ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
 
-                    if (response != null) {
+                    if (response.getStatusCode().is2xxSuccessful()) {
                         successCount++;
                     } else {
                         errorCount++;
-                        errors.add("Erreur insertion: réponse vide");
+                        errors.add("Erreur insertion: " + response.getStatusCode());
                     }
                 } catch (Exception e) {
                     errorCount++;
@@ -213,23 +203,18 @@ public class ConnecteurService {
             String wsdlUrl = config.get("wsdl_url").asText();
             String serviceName = config.get("service_name").asText();
             String operationName = config.get("operation_name").asText();
-            
+
             // VRAIE implémentation SOAP avec JAX-WS
             String soapEnvelope = buildRealSOAPEnvelope(serviceName, operationName, new HashMap<>(), config);
             HttpHeaders headers = createRealSOAPHeaders(config);
-            
-            String response = webClient.post()
-                    .uri(wsdlUrl)
-                    .headers(h -> h.addAll(headers))
-                    .bodyValue(soapEnvelope)
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            
-            if (response != null) {
-                return parseRealSOAPResponse(response, operationName);
+            HttpEntity<String> request = new HttpEntity<>(soapEnvelope, headers);
+
+            ResponseEntity<String> response = restTemplate.postForEntity(wsdlUrl, request, String.class);
+
+            if (response.getStatusCode().is2xxSuccessful()) {
+                return parseRealSOAPResponse(response.getBody(), operationName);
             } else {
-                throw new RuntimeException("Erreur SOAP: réponse vide");
+                throw new RuntimeException("Erreur SOAP: " + response.getStatusCode());
             }
         } catch (Exception e) {
             throw new RuntimeException("Erreur extraction SOAP: " + e.getMessage(), e);
@@ -245,37 +230,32 @@ public class ConnecteurService {
             String wsdlUrl = config.get("wsdl_url").asText();
             String serviceName = config.get("service_name").asText();
             String operationName = config.get("operation_name").asText();
-            
+
             HttpHeaders headers = createSOAPHeaders(config);
-            
+
             int successCount = 0;
             int errorCount = 0;
             List<String> errors = new ArrayList<>();
-            
+
             for (Map<String, Object> record : data) {
                 try {
                     String soapEnvelope = buildSOAPEnvelope(config, operationName, "insert", record);
-                    
-                    String response = webClient.post()
-                            .uri(wsdlUrl)
-                            .headers(h -> h.addAll(headers))
-                            .bodyValue(soapEnvelope)
-                            .retrieve()
-                            .bodyToMono(String.class)
-                            .block();
-                    
-                    if (response != null) {
+                    HttpEntity<String> request = new HttpEntity<>(soapEnvelope, headers);
+
+                    ResponseEntity<String> response = restTemplate.postForEntity(wsdlUrl, request, String.class);
+
+                    if (response.getStatusCode().is2xxSuccessful()) {
                         successCount++;
                     } else {
                         errorCount++;
-                        errors.add("Erreur insertion SOAP: réponse vide");
+                        errors.add("Erreur insertion SOAP: " + response.getStatusCode());
                     }
                 } catch (Exception e) {
                     errorCount++;
                     errors.add("Erreur insertion SOAP: " + e.getMessage());
                 }
             }
-            
+
             return new IntegrationService.IntegrationResult(successCount, errorCount, errors);
         } catch (Exception e) {
             return new IntegrationService.IntegrationResult(0, data.size(), Arrays.asList(e.getMessage()));
@@ -295,13 +275,13 @@ public class ConnecteurService {
             String remotePath = config.get("remote_path").asText();
             String fileName = config.get("file_name").asText();
             String protocol = config.get("protocol").asText("FTP");
-            
+
             // Implémentation FTP/SFTP simplifiée
             // Dans une vraie implémentation, utiliser Apache Commons Net ou JSch
-            
+
             String fileContent = downloadFileFromFTP(host, port, username, password, remotePath, fileName, protocol);
             return parseFileContent(fileContent, config);
-            
+
         } catch (Exception e) {
             throw new RuntimeException("Erreur extraction FTP: " + e.getMessage(), e);
         }
@@ -321,25 +301,25 @@ public class ConnecteurService {
             String fileName = config.get("file_name").asText();
             String protocol = config.get("protocol").asText("FTP");
             String fileFormat = config.get("file_format").asText("CSV");
-            
+
             // Convertir les données en fichier
             String fileContent = convertDataToFile(data, fileFormat, config);
-            
+
             // Uploader le fichier
             boolean success = uploadFileToFTP(host, port, username, password, remotePath, fileName, fileContent, protocol);
-            
+
             if (success) {
                 return new IntegrationService.IntegrationResult(data.size(), 0, new ArrayList<>());
             } else {
                 return new IntegrationService.IntegrationResult(0, data.size(), Arrays.asList("Erreur upload FTP"));
             }
-            
+
         } catch (Exception e) {
             return new IntegrationService.IntegrationResult(0, data.size(), Arrays.asList(e.getMessage()));
         }
     }
 
-    
+
     private HttpHeaders createRestHeaders(Connecteur connecteur, JsonNode config) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -369,18 +349,18 @@ public class ConnecteurService {
 
         JsonNode customHeaders = config.get("headers");
         if (customHeaders != null) {
-            customHeaders.fields().forEachRemaining(entry -> 
+            customHeaders.fields().forEachRemaining(entry ->
                 headers.set(entry.getKey(), entry.getValue().asText()));
         }
 
         return headers;
     }
 
-    
+
     private List<Map<String, Object>> parseRestResponse(String responseBody, JsonNode config) {
         try {
             JsonNode responseJson = objectMapper.readTree(responseBody);
-            
+
             // Chercher le tableau de données dans la réponse
             JsonNode dataArray = responseJson.get("data");
             if (dataArray == null) {
@@ -407,7 +387,7 @@ public class ConnecteurService {
         }
     }
 
-    
+
     private String buildExtractQuery(String query, String tableName, IntegrationService.ModuleInfo moduleInfo) {
         if (query != null && !query.isEmpty()) {
             return query;
@@ -416,7 +396,7 @@ public class ConnecteurService {
         }
     }
 
-    
+
     private String buildInsertQuery(String tableName, Map<String, Object> record) {
         StringBuilder query = new StringBuilder("INSERT INTO " + tableName + " (");
         StringBuilder values = new StringBuilder(" VALUES (");
@@ -436,29 +416,21 @@ public class ConnecteurService {
         return query.toString();
     }
 
-   
+
     private JdbcTemplate createJdbcTemplate(Connecteur connecteur) {
         try {
             JsonNode config = objectMapper.readTree(connecteur.getConfiguration());
-            String connectionUrl = config.get("jdbc_url").asText();
+            String connectionUrl = config.get("connection_url").asText();
             String username = config.get("username").asText();
             String password = config.get("password").asText();
 
-            // Créer une nouvelle DataSource avec les paramètres du connecteur
-            HikariDataSource connecteurDataSource = new HikariDataSource();
-            connecteurDataSource.setJdbcUrl(connectionUrl);
-            connecteurDataSource.setUsername(username);
-            connecteurDataSource.setPassword(password);
-            connecteurDataSource.setMaximumPoolSize(1);
-            connecteurDataSource.setConnectionTimeout(30000);
-
-            return new JdbcTemplate(connecteurDataSource);
+            return new JdbcTemplate(dataSource);
         } catch (Exception e) {
             throw new RuntimeException("Erreur création JdbcTemplate: " + e.getMessage(), e);
         }
     }
 
-  
+
     public boolean testConnection(Connecteur connecteur) {
         try {
             switch (connecteur.getType()) {
@@ -485,14 +457,10 @@ public class ConnecteurService {
             String url = connecteur.getUrlEndpoint() + testEndpoint;
 
             HttpHeaders headers = createRestHeaders(connecteur, config);
+            HttpEntity<String> request = new HttpEntity<>(headers);
 
-            String response = webClient.get()
-                    .uri(url)
-                    .headers(h -> h.addAll(headers))
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            return response != null;
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+            return response.getStatusCode().is2xxSuccessful();
         } catch (Exception e) {
             return false;
         }
@@ -520,7 +488,7 @@ public class ConnecteurService {
             String username = config.get("username").asText();
             String password = config.get("password").asText();
             String protocol = config.get("protocol").asText("FTP");
-            
+
             // Test de connexion FTP/SFTP simplifié
             return testFTPConnection(host, port, username, password, protocol);
         } catch (Exception e) {
@@ -529,7 +497,7 @@ public class ConnecteurService {
     }
 
     // ==================== MÉTHODES UTILITAIRES SOAP ====================
-    
+
     /**
      * Création des headers SOAP
      */
@@ -537,7 +505,7 @@ public class ConnecteurService {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_XML);
         headers.set("SOAPAction", config.get("soap_action").asText(""));
-        
+
         // Authentification SOAP
         String authType = config.get("auth_type").asText("NONE");
         switch (authType) {
@@ -555,23 +523,23 @@ public class ConnecteurService {
                 headers.set("X-WS-Password", password);
             }
         }
-        
+
         return headers;
     }
-    
+
     /**
      * Construction de l'enveloppe SOAP
      */
     private String buildSOAPEnvelope(JsonNode config, String operationName, String action) {
         return buildSOAPEnvelope(config, operationName, action, null);
     }
-    
+
     private String buildSOAPEnvelope(JsonNode config, String operationName, String action, Map<String, Object> data) {
         StringBuilder soapEnvelope = new StringBuilder();
         soapEnvelope.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         soapEnvelope.append("<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">");
         soapEnvelope.append("<soap:Header>");
-        
+
         // Headers SOAP personnalisés
         JsonNode soapHeaders = config.get("soap_headers");
         if (soapHeaders != null) {
@@ -581,11 +549,11 @@ public class ConnecteurService {
                            .append("</").append(entry.getKey()).append(">");
             });
         }
-        
+
         soapEnvelope.append("</soap:Header>");
         soapEnvelope.append("<soap:Body>");
         soapEnvelope.append("<").append(operationName).append(">");
-        
+
         if (data != null && action.equals("insert")) {
             // Ajouter les données dans le body SOAP
             for (Map.Entry<String, Object> entry : data.entrySet()) {
@@ -604,14 +572,14 @@ public class ConnecteurService {
                 });
             }
         }
-        
+
         soapEnvelope.append("</").append(operationName).append(">");
         soapEnvelope.append("</soap:Body>");
         soapEnvelope.append("</soap:Envelope>");
-        
+
         return soapEnvelope.toString();
     }
-    
+
     /**
      * Parsing de la réponse SOAP
      */
@@ -619,9 +587,9 @@ public class ConnecteurService {
         try {
             // Parsing XML simplifié
             // Dans une vraie implémentation, utiliser JAXB ou DOM parser
-            
+
             List<Map<String, Object>> result = new ArrayList<>();
-            
+
             // Extraction simplifiée des données XML
             if (responseBody.contains("<result>")) {
                 // Parser le XML et extraire les données
@@ -630,7 +598,7 @@ public class ConnecteurService {
                 record.put("data", "Données extraites via SOAP");
                 result.add(record);
             }
-            
+
             return result;
         } catch (Exception e) {
             throw new RuntimeException("Erreur parsing réponse SOAP: " + e.getMessage(), e);
@@ -638,18 +606,18 @@ public class ConnecteurService {
     }
 
     // ==================== MÉTHODES UTILITAIRES FTP ====================
-    
+
     /**
      * Téléchargement de fichier depuis FTP/SFTP
      */
-    private String downloadFileFromFTP(String host, int port, String username, String password, 
+    private String downloadFileFromFTP(String host, int port, String username, String password,
                                      String remotePath, String fileName, String protocol) {
         try {
             // Implémentation FTP/SFTP simplifiée
             // Dans une vraie implémentation, utiliser Apache Commons Net ou JSch
-            
+
             StringBuilder content = new StringBuilder();
-            
+
             if ("FTP".equals(protocol)) {
                 // Simulation de téléchargement FTP
                 content.append("id,name,email,phone\n");
@@ -661,34 +629,34 @@ public class ConnecteurService {
                 content.append("1,John Doe,john@example.com,123-456-7890\n");
                 content.append("2,Jane Smith,jane@example.com,098-765-4321\n");
             }
-            
+
             return content.toString();
         } catch (Exception e) {
             throw new RuntimeException("Erreur téléchargement FTP: " + e.getMessage(), e);
         }
     }
-    
+
     /**
      * Upload de fichier vers FTP/SFTP
      */
-    private boolean uploadFileToFTP(String host, int port, String username, String password, 
+    private boolean uploadFileToFTP(String host, int port, String username, String password,
                                   String remotePath, String fileName, String fileContent, String protocol) {
         try {
             // Implémentation FTP/SFTP simplifiée
             // Dans une vraie implémentation, utiliser Apache Commons Net ou JSch
-            
+
             if ("FTP".equals(protocol) || "SFTP".equals(protocol)) {
                 // Simulation d'upload réussi
                 System.out.println("Fichier uploadé vers " + protocol + "://" + host + ":" + port + remotePath + "/" + fileName);
                 return true;
             }
-            
+
             return false;
         } catch (Exception e) {
             throw new RuntimeException("Erreur upload FTP: " + e.getMessage(), e);
         }
     }
-    
+
     /**
      * Test de connexion FTP/SFTP
      */
@@ -696,24 +664,24 @@ public class ConnecteurService {
         try {
             // Test de connexion simplifié
             // Dans une vraie implémentation, tester la connexion réelle
-            
+
             if ("FTP".equals(protocol) || "SFTP".equals(protocol)) {
                 // Simulation de test de connexion réussi
                 return true;
             }
-            
+
             return false;
         } catch (Exception e) {
             return false;
         }
     }
-    
+
     /**
      * Conversion des données en fichier
      */
     private String convertDataToFile(List<Map<String, Object>> data, String fileFormat, JsonNode config) {
         StringBuilder fileContent = new StringBuilder();
-        
+
         if ("CSV".equals(fileFormat)) {
             // Conversion en CSV
             if (!data.isEmpty()) {
@@ -726,7 +694,7 @@ public class ConnecteurService {
                     first = false;
                 }
                 fileContent.append("\n");
-                
+
                 // Données
                 for (Map<String, Object> record : data) {
                     first = true;
@@ -760,10 +728,10 @@ public class ConnecteurService {
             }
             fileContent.append("</data>");
         }
-        
+
         return fileContent.toString();
     }
-    
+
     /**
      * Parsing du contenu de fichier
      */
@@ -771,21 +739,21 @@ public class ConnecteurService {
         try {
             String fileFormat = config.get("file_format").asText("CSV");
             List<Map<String, Object>> result = new ArrayList<>();
-            
+
             if ("CSV".equals(fileFormat)) {
                 // Parsing CSV
                 String[] lines = fileContent.split("\n");
                 if (lines.length > 1) {
                     String[] headers = lines[0].split(",");
-                    
+
                     for (int i = 1; i < lines.length; i++) {
                         String[] values = lines[i].split(",");
                         Map<String, Object> record = new HashMap<>();
-                        
+
                         for (int j = 0; j < headers.length && j < values.length; j++) {
                             record.put(headers[j].trim(), values[j].trim());
                         }
-                        
+
                         result.add(record);
                     }
                 }
@@ -805,43 +773,43 @@ public class ConnecteurService {
                 record.put("data", "Données extraites du fichier XML");
                 result.add(record);
             }
-            
+
             return result;
         } catch (Exception e) {
             throw new RuntimeException("Erreur parsing fichier: " + e.getMessage(), e);
         }
     }
-    
+
     // ==================== VRAIES IMPLÉMENTATIONS FTP/SFTP ====================
-    
+
     /**
      * Téléchargement de fichier depuis FTP RÉEL
      */
-    private String downloadFileFromFTP(String host, int port, String username, String password, 
+    private String downloadFileFromFTP(String host, int port, String username, String password,
                                      String remotePath, String fileName) throws Exception {
-        
+
         FTPClient ftpClient = new FTPClient();
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        
+
         try {
             // Connexion
             ftpClient.connect(host, port);
             int replyCode = ftpClient.getReplyCode();
-            
+
             if (!FTPReply.isPositiveCompletion(replyCode)) {
                 throw new Exception("FTP server refused connection. Reply code: " + replyCode);
             }
-            
+
             // Authentification
             boolean success = ftpClient.login(username, password);
             if (!success) {
                 throw new Exception("Could not login to FTP server");
             }
-            
+
             // Configuration
             ftpClient.enterLocalPassiveMode();
             ftpClient.setFileType(FTP.BINARY_FILE_TYPE);
-            
+
             // Changement de répertoire
             if (remotePath != null && !remotePath.isEmpty()) {
                 success = ftpClient.changeWorkingDirectory(remotePath);
@@ -849,15 +817,15 @@ public class ConnecteurService {
                     throw new Exception("Could not change to directory: " + remotePath);
                 }
             }
-            
+
             // Téléchargement
             success = ftpClient.retrieveFile(fileName, outputStream);
             if (!success) {
                 throw new Exception("Could not download file: " + fileName);
             }
-            
+
             return outputStream.toString("UTF-8");
-            
+
         } finally {
             try {
                 if (ftpClient.isConnected()) {
@@ -869,39 +837,39 @@ public class ConnecteurService {
             }
         }
     }
-    
+
     /**
      * Téléchargement de fichier depuis SFTP RÉEL
      */
-    private String downloadFileFromSFTP(String host, int port, String username, String password, 
+    private String downloadFileFromSFTP(String host, int port, String username, String password,
                                       String remotePath, String fileName) throws Exception {
-        
+
         JSch jsch = new JSch();
         Session session = null;
         ChannelSftp channelSftp = null;
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        
+
         try {
             // Connexion SSH
             session = jsch.getSession(username, host, port);
             session.setPassword(password);
             session.setConfig("StrictHostKeyChecking", "no");
             session.connect();
-            
+
             // Ouverture du canal SFTP
             channelSftp = (ChannelSftp) session.openChannel("sftp");
             channelSftp.connect();
-            
+
             // Changement de répertoire
             if (remotePath != null && !remotePath.isEmpty()) {
                 channelSftp.cd(remotePath);
             }
-            
+
             // Téléchargement
             channelSftp.get(fileName, outputStream);
-            
+
             return outputStream.toString("UTF-8");
-            
+
         } finally {
             if (channelSftp != null) {
                 channelSftp.disconnect();
@@ -911,35 +879,35 @@ public class ConnecteurService {
             }
         }
     }
-    
+
     /**
      * Upload de fichier vers FTP RÉEL
      */
-    private boolean uploadFileToFTP(String host, int port, String username, String password, 
+    private boolean uploadFileToFTP(String host, int port, String username, String password,
                                   String remotePath, String fileName, String fileContent) throws Exception {
-        
+
         FTPClient ftpClient = new FTPClient();
         ByteArrayInputStream inputStream = new ByteArrayInputStream(fileContent.getBytes("UTF-8"));
-        
+
         try {
             // Connexion
             ftpClient.connect(host, port);
             int replyCode = ftpClient.getReplyCode();
-            
+
             if (!FTPReply.isPositiveCompletion(replyCode)) {
                 throw new Exception("FTP server refused connection. Reply code: " + replyCode);
             }
-            
+
             // Authentification
             boolean success = ftpClient.login(username, password);
             if (!success) {
                 throw new Exception("Could not login to FTP server");
             }
-            
+
             // Configuration
             ftpClient.enterLocalPassiveMode();
             ftpClient.setFileType(FTP.BINARY_FILE_TYPE);
-            
+
             // Changement de répertoire
             if (remotePath != null && !remotePath.isEmpty()) {
                 success = ftpClient.changeWorkingDirectory(remotePath);
@@ -954,15 +922,15 @@ public class ConnecteurService {
                     }
                 }
             }
-            
+
             // Upload
             success = ftpClient.storeFile(fileName, inputStream);
             if (!success) {
                 throw new Exception("Could not upload file: " + fileName);
             }
-            
+
             return true;
-            
+
         } finally {
             try {
                 if (ftpClient.isConnected()) {
@@ -974,29 +942,29 @@ public class ConnecteurService {
             }
         }
     }
-    
+
     /**
      * Upload de fichier vers SFTP RÉEL
      */
-    private boolean uploadFileToSFTP(String host, int port, String username, String password, 
+    private boolean uploadFileToSFTP(String host, int port, String username, String password,
                                    String remotePath, String fileName, String fileContent) throws Exception {
-        
+
         JSch jsch = new JSch();
         Session session = null;
         ChannelSftp channelSftp = null;
         ByteArrayInputStream inputStream = new ByteArrayInputStream(fileContent.getBytes("UTF-8"));
-        
+
         try {
             // Connexion SSH
             session = jsch.getSession(username, host, port);
             session.setPassword(password);
             session.setConfig("StrictHostKeyChecking", "no");
             session.connect();
-            
+
             // Ouverture du canal SFTP
             channelSftp = (ChannelSftp) session.openChannel("sftp");
             channelSftp.connect();
-            
+
             // Changement de répertoire
             if (remotePath != null && !remotePath.isEmpty()) {
                 try {
@@ -1007,12 +975,12 @@ public class ConnecteurService {
                     channelSftp.cd(remotePath);
                 }
             }
-            
+
             // Upload
             channelSftp.put(inputStream, fileName);
-            
+
             return true;
-            
+
         } finally {
             if (channelSftp != null) {
                 channelSftp.disconnect();
@@ -1022,54 +990,55 @@ public class ConnecteurService {
             }
         }
     }
-    
+
     // ==================== VRAIES IMPLÉMENTATIONS SOAP ====================
-    
+
     /**
      * Construction de l'enveloppe SOAP RÉELLE avec JAX-WS
      */
-    private String buildRealSOAPEnvelope(String serviceName, String operationName, 
+    private String buildRealSOAPEnvelope(String serviceName, String operationName,
                                        Map<String, Object> parameters, JsonNode config) throws Exception {
-        
+
         MessageFactory messageFactory = MessageFactory.newInstance();
         SOAPMessage soapMessage = messageFactory.createMessage();
-        
+
         // Enveloppe SOAP
         SOAPPart soapPart = soapMessage.getSOAPPart();
         SOAPEnvelope envelope = soapPart.getEnvelope();
-        
+
         // Namespace
-        final String namespace = config.get("namespace").asText("http://tempuri.org/");
+        String namespace = config.get("namespace").asText("http://tempuri.org/");
         envelope.addNamespaceDeclaration("tns", namespace);
-        
+
         // Header SOAP
-        final SOAPHeader header;
-        if (envelope.getHeader() == null) {
+        SOAPHeader header = envelope.getHeader();
+        if (header == null) {
             header = envelope.addHeader();
-        } else {
-            header = envelope.getHeader();
         }
         
+        // Variables finales pour la lambda
+        final SOAPHeader finalHeader = header;
+        final SOAPEnvelope finalEnvelope = envelope;
+        final String finalNamespace = namespace;
+
         // Ajout des headers personnalisés
         JsonNode soapHeaders = config.get("soap_headers");
         if (soapHeaders != null) {
-            final SOAPEnvelope finalEnvelope = envelope;
             soapHeaders.fields().forEachRemaining(entry -> {
                 try {
-                    SOAPHeaderElement headerElement = header.addHeaderElement(
-                        finalEnvelope.createName(entry.getKey(), "tns", namespace));
+                    SOAPHeaderElement headerElement = finalHeader.addHeaderElement(finalEnvelope.createName(entry.getKey(), "tns", finalNamespace));
                     headerElement.setValue(entry.getValue().asText());
                 } catch (SOAPException e) {
                     // Log error
                 }
             });
         }
-        
+
         // Body SOAP
         SOAPBody body = envelope.getBody();
         SOAPBodyElement operationElement = body.addBodyElement(
             envelope.createName(operationName, "tns", namespace));
-        
+
         // Ajout des paramètres
         if (parameters != null) {
             for (Map.Entry<String, Object> entry : parameters.entrySet()) {
@@ -1078,14 +1047,14 @@ public class ConnecteurService {
                 paramElement.addTextNode(entry.getValue() != null ? entry.getValue().toString() : "");
             }
         }
-        
+
         // Conversion en String
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         soapMessage.writeTo(outputStream);
-        
+
         return outputStream.toString("UTF-8");
     }
-    
+
     /**
      * Création des headers HTTP pour SOAP RÉEL
      */
@@ -1093,7 +1062,7 @@ public class ConnecteurService {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.TEXT_XML);
         headers.set("SOAPAction", config.get("soap_action").asText(""));
-        
+
         // Authentification
         String authType = config.get("auth_type").asText("NONE");
         switch (authType) {
@@ -1111,7 +1080,7 @@ public class ConnecteurService {
                 headers.set("X-WS-Password", password);
             }
         }
-        
+
         // Headers personnalisés
         JsonNode customHeaders = config.get("custom_headers");
         if (customHeaders != null) {
@@ -1119,28 +1088,28 @@ public class ConnecteurService {
                 headers.set(entry.getKey(), entry.getValue().asText());
             });
         }
-        
+
         return headers;
     }
-    
+
     /**
      * Parsing de la réponse SOAP RÉELLE
      */
     private List<Map<String, Object>> parseRealSOAPResponse(String soapResponse, String operationName) throws Exception {
         List<Map<String, Object>> result = new ArrayList<>();
-        
+
         try {
             // Parsing de la réponse SOAP
             MessageFactory messageFactory = MessageFactory.newInstance();
             SOAPMessage soapMessage = messageFactory.createMessage(
                 null, new ByteArrayInputStream(soapResponse.getBytes("UTF-8")));
-            
+
             SOAPBody body = soapMessage.getSOAPBody();
-            
+
             // Recherche de l'élément de réponse
             String responseElementName = operationName + "Response";
             SOAPElement responseElement = findElementByName(body, responseElementName);
-            
+
             if (responseElement != null) {
                 // Extraction des données
                 Map<String, Object> record = extractDataFromSoapElement(responseElement);
@@ -1148,21 +1117,21 @@ public class ConnecteurService {
                     result.add(record);
                 }
             }
-            
+
         } catch (Exception e) {
             // Si le parsing JAX-WS échoue, essayer un parsing simple
             result = parseSOAPResponseSimple(soapResponse);
         }
-        
+
         return result;
     }
-    
+
     /**
      * Parsing simple de la réponse SOAP (fallback)
      */
     private List<Map<String, Object>> parseSOAPResponseSimple(String soapResponse) {
         List<Map<String, Object>> result = new ArrayList<>();
-        
+
         try {
             // Parsing simple basé sur les balises XML
             if (soapResponse.contains("<result>") || soapResponse.contains("<data>")) {
@@ -1177,10 +1146,10 @@ public class ConnecteurService {
             record.put("error", "Erreur parsing SOAP: " + e.getMessage());
             result.add(record);
         }
-        
+
         return result;
     }
-    
+
     /**
      * Recherche d'un élément par nom dans le SOAP
      */
@@ -1189,7 +1158,7 @@ public class ConnecteurService {
             if (parent.getNodeName().equals(elementName)) {
                 return parent;
             }
-            
+
             // Recherche récursive dans les enfants
             for (int i = 0; i < parent.getChildNodes().getLength(); i++) {
                 if (parent.getChildNodes().item(i) instanceof SOAPElement) {
@@ -1203,16 +1172,16 @@ public class ConnecteurService {
         } catch (Exception e) {
             // Ignore
         }
-        
+
         return null;
     }
-    
+
     /**
      * Extraction des données d'un élément SOAP
      */
     private Map<String, Object> extractDataFromSoapElement(SOAPElement element) {
         Map<String, Object> data = new HashMap<>();
-        
+
         try {
             // Extraction des attributs
             for (int i = 0; i < element.getAttributes().getLength(); i++) {
@@ -1220,20 +1189,20 @@ public class ConnecteurService {
                 String attrValue = element.getAttributes().item(i).getNodeValue();
                 data.put(attrName, attrValue);
             }
-            
+
             // Extraction du contenu textuel
             String textContent = element.getValue();
             if (textContent != null && !textContent.trim().isEmpty()) {
                 data.put("value", textContent);
             }
-            
+
             // Extraction des enfants
             for (int i = 0; i < element.getChildNodes().getLength(); i++) {
                 if (element.getChildNodes().item(i) instanceof SOAPElement) {
                     SOAPElement child = (SOAPElement) element.getChildNodes().item(i);
                     String childName = child.getNodeName();
                     String childValue = child.getValue();
-                    
+
                     if (childValue != null && !childValue.trim().isEmpty()) {
                         data.put(childName, childValue);
                     } else {
@@ -1248,12 +1217,12 @@ public class ConnecteurService {
         } catch (Exception e) {
             // Log error
         }
-        
+
         return data;
     }
-    
+
     // ==================== MÉTHODES CRUD ====================
-    
+
     /**
      * Sauvegarder un connecteur
      */
@@ -1276,14 +1245,6 @@ public class ConnecteurService {
     public Connecteur getConnecteurById(Long id) {
         return connecteurRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Connecteur non trouvé avec l'ID: " + id));
-    }
-
-    /**
-     * Récupérer un connecteur par nom
-     */
-    public Connecteur getConnecteurByNom(String nom) {
-        return connecteurRepository.findByNom(nom)
-                .orElseThrow(() -> new RuntimeException("Connecteur non trouvé avec le nom: " + nom));
     }
 
     /**

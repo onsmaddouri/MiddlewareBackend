@@ -201,6 +201,8 @@ public class IntegrationService {
                     return extractFromPrestaShop(appModule, config);
                 case "MAGENTO":
                     return extractFromMagento(appModule, config);
+                case "REST_API":
+                    return extractFromRestAPI(appModule, config);
                 default:
                     throw new UnsupportedOperationException("Type d'application non supporté: " + appType);
             }
@@ -249,6 +251,8 @@ public class IntegrationService {
                     return insertToPrestaShop(appModule, config, data);
                 case "MAGENTO":
                     return insertToMagento(appModule, config, data);
+                case "REST_API":
+                    return insertToRestAPI(appModule, config, data);
                 default:
                     throw new UnsupportedOperationException("Type d'application non supporté: " + appType);
             }
@@ -394,52 +398,15 @@ public class IntegrationService {
      * Extraction depuis ERP via SOAP
      */
     private List<Map<String, Object>> extractFromERPSOAP(ERPModule erpModule, JsonNode config) {
-        try {
-            // Créer un connecteur SOAP temporaire pour utiliser l'implémentation existante
-            Connecteur connecteur = new Connecteur();
-            connecteur.setType(TypeConnecteur.SOAP);
-            connecteur.setConfiguration(erpModule.getConfiguration());
-            connecteur.setUrlEndpoint(config.get("wsdl_url").asText());
-            
-            // Utiliser le ConnecteurService existant qui a l'implémentation SOAP complète
-            ModuleInfo moduleInfo = new ModuleInfo(
-                erpModule.getId(), 
-                "ERP", 
-                erpModule, 
-                erpModule.getConfiguration()
-            );
-            
-            return connecteurService.extractData(connecteur, moduleInfo);
-            
-        } catch (Exception e) {
-            throw new RuntimeException("Erreur extraction ERP SOAP: " + e.getMessage(), e);
-        }
+        // Implémentation SOAP avec JAX-WS
+        throw new UnsupportedOperationException("Connecteur SOAP ERP non implémenté dans cette version");
     }
     
     /**
      * Insertion vers ERP via SOAP
      */
     private IntegrationResult insertToERPSOAP(ERPModule erpModule, JsonNode config, List<Map<String, Object>> data) {
-        try {
-            // Créer un connecteur SOAP temporaire pour utiliser l'implémentation existante
-            Connecteur connecteur = new Connecteur();
-            connecteur.setType(TypeConnecteur.SOAP);
-            connecteur.setConfiguration(erpModule.getConfiguration());
-            connecteur.setUrlEndpoint(config.get("wsdl_url").asText());
-            
-            // Utiliser le ConnecteurService existant qui a l'implémentation SOAP complète
-            ModuleInfo moduleInfo = new ModuleInfo(
-                erpModule.getId(), 
-                "ERP", 
-                erpModule, 
-                erpModule.getConfiguration()
-            );
-            
-            return connecteurService.insertData(connecteur, moduleInfo, data);
-            
-        } catch (Exception e) {
-            return new IntegrationResult(0, data.size(), Arrays.asList(e.getMessage()));
-        }
+        throw new UnsupportedOperationException("Connecteur SOAP ERP non implémenté dans cette version");
     }
     
     /**
@@ -1001,6 +968,133 @@ public class IntegrationService {
             return result;
         } catch (Exception e) {
             throw new RuntimeException("Erreur parsing réponse Magento: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * Extraction depuis une API REST générique
+     */
+    private List<Map<String, Object>> extractFromRestAPI(ApplicationOpenSourceModule appModule, JsonNode config) {
+        try {
+            String baseUrl = config.get("base_url").asText();
+            String endpoint = config.get("endpoints").get("get_users").asText("/users");
+            String url = baseUrl + endpoint;
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            // Gestion de l'authentification JWT
+            String authType = config.get("auth_type").asText("NONE");
+            if ("JWT".equals(authType)) {
+                String token = getJWTToken(config);
+                headers.set("Authorization", "Bearer " + token);
+            }
+            
+            HttpEntity<String> request = new HttpEntity<>(headers);
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, request, String.class);
+            
+            if (response.getStatusCode().is2xxSuccessful()) {
+                return parseRestAPIResponse(response.getBody());
+            } else {
+                throw new RuntimeException("Erreur API REST: " + response.getStatusCode());
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur extraction REST API: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * Obtient un token JWT pour l'authentification
+     */
+    private String getJWTToken(JsonNode config) {
+        try {
+            String baseUrl = config.get("base_url").asText();
+            String authEndpoint = config.get("auth_endpoint").asText("/api/auth/signin");
+            String username = config.get("username").asText();
+            String password = config.get("password").asText();
+            
+            String url = baseUrl + authEndpoint;
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            Map<String, String> authRequest = new HashMap<>();
+            authRequest.put("username", username);
+            authRequest.put("password", password);
+            
+            HttpEntity<Map<String, String>> request = new HttpEntity<>(authRequest, headers);
+            ResponseEntity<Map> response = restTemplate.postForEntity(url, request, Map.class);
+            
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                return (String) response.getBody().get("accessToken");
+            } else {
+                throw new RuntimeException("Erreur authentification JWT: " + response.getStatusCode());
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur obtention token JWT: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * Parsing des réponses API REST génériques
+     */
+    private List<Map<String, Object>> parseRestAPIResponse(String responseBody) {
+        try {
+            JsonNode responseJson = objectMapper.readTree(responseBody);
+            List<Map<String, Object>> result = new ArrayList<>();
+            
+            if (responseJson.isArray()) {
+                for (JsonNode item : responseJson) {
+                    Map<String, Object> record = objectMapper.convertValue(item, Map.class);
+                    result.add(record);
+                }
+            } else {
+                Map<String, Object> record = objectMapper.convertValue(responseJson, Map.class);
+                result.add(record);
+            }
+            
+            return result;
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur parsing réponse REST API: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * Insertion de données vers une API REST générique
+     */
+    private IntegrationResult insertToRestAPI(ApplicationOpenSourceModule appModule, JsonNode config, List<Map<String, Object>> data) {
+        try {
+            String baseUrl = config.get("base_url").asText();
+            String endpoint = config.get("endpoints").get("create_user").asText("/users");
+            String url = baseUrl + endpoint;
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            
+            int successCount = 0;
+            int errorCount = 0;
+            List<String> errors = new ArrayList<>();
+            
+            for (Map<String, Object> record : data) {
+                try {
+                    HttpEntity<Map<String, Object>> request = new HttpEntity<>(record, headers);
+                    ResponseEntity<String> response = restTemplate.postForEntity(url, request, String.class);
+                    
+                    if (response.getStatusCode().is2xxSuccessful()) {
+                        successCount++;
+                    } else {
+                        errorCount++;
+                        errors.add("Erreur insertion REST API: " + response.getStatusCode());
+                    }
+                } catch (Exception e) {
+                    errorCount++;
+                    errors.add("Erreur insertion REST API: " + e.getMessage());
+                }
+            }
+            
+            return new IntegrationResult(successCount, errorCount, errors);
+        } catch (Exception e) {
+            return new IntegrationResult(0, data.size(), Arrays.asList(e.getMessage()));
         }
     }
 }

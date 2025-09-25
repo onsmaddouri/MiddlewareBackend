@@ -3,13 +3,11 @@ package com.bezkoder.springjwt.service;
 import com.bezkoder.springjwt.exception.ResourceNotFoundException;
 import com.bezkoder.springjwt.models.Flux;
 import com.bezkoder.springjwt.models.StatutFlux;
-import com.bezkoder.springjwt.models.Connecteur;
 import com.bezkoder.springjwt.repository.FluxRepository;
 import com.bezkoder.springjwt.validation.FluxValidator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -20,32 +18,9 @@ public class FluxServiceImpl implements IFluxService {
     
     @Autowired
     private FluxValidator fluxValidator;
-    
-    @Autowired
-    private ConnecteurService connecteurService;
 
     @Transactional
     public Flux saveFlux(Flux flux) {
-        // Rechercher les connecteurs par nom si nécessaire
-        if (flux.getSourceConnecteur() != null && 
-            flux.getSourceConnecteur().getId() == null && 
-            flux.getSourceConnecteur().getNom() != null) {
-            Connecteur sourceConn = connecteurService.getConnecteurByNom(flux.getSourceConnecteur().getNom());
-            flux.setSourceConnecteur(sourceConn);
-        }
-        
-        if (flux.getDestinationConnecteur() != null && 
-            flux.getDestinationConnecteur().getId() == null && 
-            flux.getDestinationConnecteur().getNom() != null) {
-            Connecteur destConn = connecteurService.getConnecteurByNom(flux.getDestinationConnecteur().getNom());
-            flux.setDestinationConnecteur(destConn);
-        }
-        
-        // Définir la date de création si elle n'est pas définie
-        if (flux.getDateCreation() == null) {
-            flux.setDateCreation(LocalDateTime.now());
-        }
-        
         fluxValidator.validateFlux(flux);
         return fluxRepository.save(flux);
     }
@@ -104,6 +79,7 @@ public class FluxServiceImpl implements IFluxService {
         }
     }
     
+    @Override
     @Transactional
     public void unarchiveFlux(Long id, String adminName) {
         Flux flux = getFluxById(id);
@@ -113,6 +89,7 @@ public class FluxServiceImpl implements IFluxService {
         fluxRepository.save(flux);
     }
 
+    @Override
     @Transactional
     public void unvalidateFlux(Long id, String adminName) {
         Flux flux = getFluxById(id);
@@ -122,6 +99,7 @@ public class FluxServiceImpl implements IFluxService {
         fluxRepository.save(flux);
     }
 
+    @Override
     @Transactional
     public void uncancelFlux(Long id, String adminName) {
         Flux flux = getFluxById(id);
@@ -168,4 +146,5 @@ public class FluxServiceImpl implements IFluxService {
     public long countAllFlux() {
         return fluxRepository.count();
     }
+
 }

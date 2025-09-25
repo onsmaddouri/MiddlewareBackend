@@ -8,39 +8,40 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/applications")
+@RequestMapping("/api/applications-open-source")
 @CrossOrigin(origins = "http://localhost:4200")
 public class ApplicationOpenSourceController {
 
     @Autowired
     private ApplicationOpenSourceServiceImpl applicationOpenSourceService;
 
-    @PostMapping("/add")
-    public ApplicationOpenSource saveApplication(@RequestBody ApplicationOpenSource app) {
-        return applicationOpenSourceService.saveApplication(app);
+    @PostMapping
+    public ApplicationOpenSource saveApplicationOpenSource(@RequestBody ApplicationOpenSource applicationOpenSource) {
+        return applicationOpenSourceService.saveApplicationOpenSource(applicationOpenSource);
     }
 
-    @GetMapping("/all")
-    public List<ApplicationOpenSource> getAllApplications() {
-        return applicationOpenSourceService.getAllApplications();
+    @GetMapping
+    public List<ApplicationOpenSource> getAllApplicationOpenSources() {
+        return applicationOpenSourceService.getAllApplicationOpenSources();
     }
 
     @GetMapping("/{id}")
-    public ApplicationOpenSource getApplicationById(@PathVariable Long id) {
-        return applicationOpenSourceService.getApplicationById(id);
+    public ApplicationOpenSource getApplicationOpenSourceById(@PathVariable Long id) {
+        return applicationOpenSourceService.getApplicationOpenSourceById(id);
     }
 
-    @DeleteMapping("/delete/{id}")
-    public void deleteApplication(@PathVariable Long id) {
-        applicationOpenSourceService.deleteApplication(id);
+    @DeleteMapping("/{id}")
+    public void deleteApplicationOpenSource(@PathVariable Long id) {
+        applicationOpenSourceService.deleteApplicationOpenSource(id);
     }
-    @PutMapping("/update/{id}")
-    public ApplicationOpenSource updateApplication(@PathVariable Long id, @RequestBody ApplicationOpenSource appDetails) {
-        return applicationOpenSourceService.updateApplication(id, appDetails);
+
+    @PutMapping("/{id}")
+    public ApplicationOpenSource updateApplicationOpenSource(@PathVariable Long id, @RequestBody ApplicationOpenSource applicationOpenSourceDetails) {
+        return applicationOpenSourceService.updateApplicationOpenSource(id, applicationOpenSourceDetails);
     }
+
     @GetMapping("/count")
-    public long countAllApplications() {
-        return applicationOpenSourceService.countAllApplications();
+    public long countAllApplicationOpenSources() {
+        return applicationOpenSourceService.countAllApplicationOpenSources();
     }
-
 }
